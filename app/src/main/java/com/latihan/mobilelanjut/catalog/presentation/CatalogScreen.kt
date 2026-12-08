@@ -1,8 +1,10 @@
 package com.latihan.mobilelanjut.catalog.presentation
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,7 +21,7 @@ import com.latihan.mobilelanjut.R
 
 @Composable
 fun CatalogScreen(vm: CatalogViewModel = viewModel()) {
-    val accent = Color(0xFF0F766E)
+    val accent = Color(0xFF4338CA)
     val state by vm.uiState.collectAsStateWithLifecycle()
     val snackHost = remember { SnackbarHostState() }
 
@@ -58,7 +60,7 @@ fun CatalogScreen(vm: CatalogViewModel = viewModel()) {
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Katalog Belanja Reaktif",
+                            text = "Katalog Setup & Aksesoris Reaktif",
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 12.sp
                         )
@@ -80,10 +82,34 @@ fun CatalogScreen(vm: CatalogViewModel = viewModel()) {
             OutlinedTextField(
                 value = state.query,
                 onValueChange = vm::onQueryChange,
-                label = { Text("Cari produk...") },
+                label = { Text("Cari produk setup...") },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                vm.categories.forEach { category ->
+                    FilterChip(
+                        selected = state.selectedCategory == category,
+                        onClick = { vm.onCategorySelect(category) },
+                        label = { Text(category) }
+                    )
+                }
+                if (state.cartCount > 0) {
+                    OutlinedButton(
+                        onClick = vm::onResetCart,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Reset Keranjang")
+                    }
+                }
+            }
 
             when (val content = state.content) {
                 CatalogContentState.Loading -> {

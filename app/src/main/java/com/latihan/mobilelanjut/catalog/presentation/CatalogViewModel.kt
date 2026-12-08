@@ -23,6 +23,7 @@ sealed interface CatalogContentState {
 
 data class CatalogScreenState(
     val query: String = "",
+    val selectedCategory: String = "Semua",
     val cartCount: Int = 0,
     val content: CatalogContentState = CatalogContentState.Loading
 )
@@ -35,28 +36,37 @@ sealed interface CatalogMessage {
 class CatalogViewModel : ViewModel() {
 
     private val _query = MutableStateFlow("")
+    private val _selectedCategory = MutableStateFlow("Semua")
     private val _uiState = MutableStateFlow(CatalogScreenState())
     val uiState: StateFlow<CatalogScreenState> = _uiState.asStateFlow()
 
     private val _messages = MutableSharedFlow<CatalogMessage>()
     val messages: SharedFlow<CatalogMessage> = _messages.asSharedFlow()
 
+    val categories = listOf("Semua", "Keyboard", "Audio", "Aksesoris")
+
     private val sampleCatalog = listOf(
-        ProductUi("1", "Sensor Suhu DHT22", "IoT", "Rp 45.000"),
-        ProductUi("2", "ESP32 WiFi Module", "IoT", "Rp 85.000"),
-        ProductUi("3", "Modul Relay 4CH", "Aktuator", "Rp 55.000")
+        ProductUi("1", "Keyboard Mechanical 75%", "Keyboard", "Rp 650.000"),
+        ProductUi("2", "Keycaps PBT Minimalist", "Keyboard", "Rp 185.000"),
+        ProductUi("3", "Headset Wireless ANC", "Audio", "Rp 520.000"),
+        ProductUi("4", "Microphone Condenser USB", "Audio", "Rp 340.000"),
+        ProductUi("5", "Deskmat XL Anti-Slip", "Aksesoris", "Rp 120.000"),
+        ProductUi("6", "Laptop Stand Aluminium", "Aksesoris", "Rp 210.000")
     )
 
     init {
-        _query
-            .debounce(400)
-            .distinctUntilChanged()
-            .flatMapLatest { key ->
+        combine(
+            _query.debounce(400).distinctUntilChanged(),
+            _selectedCategory
+        ) { key, category -> key to category }
+            .flatMapLatest { (key, category) ->
                 flow {
                     emit(CatalogContentState.Loading)
                     delay(300)
-                    val filtered = sampleCatalog.filter {
-                        it.name.contains(key, ignoreCase = true)
+                    val filtered = sampleCatalog.filter { item ->
+                        val matchQuery = item.name.contains(key, ignoreCase = true)
+                        val matchCategory = category == "Semua" || item.category == category
+                        matchQuery && matchCategory
                     }
                     emit(
                         if (filtered.isEmpty()) CatalogContentState.Empty
@@ -75,10 +85,22 @@ class CatalogViewModel : ViewModel() {
         _uiState.update { it.copy(query = q) }
     }
 
+    fun onCategorySelect(category: String) {
+        _selectedCategory.value = category
+        _uiState.update { it.copy(selectedCategory = category) }
+    }
+
     fun onAddToCart(item: ProductUi) {
         _uiState.update { it.copy(cartCount = it.cartCount + 1) }
         viewModelScope.launch {
             _messages.emit(CatalogMessage.ShowSnackbar("${item.name} masuk keranjang"))
+        }
+    }
+
+    fun onResetCart() {
+        _uiState.update { it.copy(cartCount = 0) }
+        viewModelScope.launch {
+            _messages.emit(CatalogMessage.ShowSnackbar("Keranjang berhasil dikosongkan"))
         }
     }
 }
